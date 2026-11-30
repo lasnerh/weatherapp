@@ -1,6 +1,6 @@
 const weatherForm = document.querySelector(".weatherForm");
 const cityInput = document.querySelector(".cityInput");
-const card = document.querySelector(".card");
+const card = document.querySelector(".app");
 const apiKey = "889bbe94022d6b7275b74746d6474250";
 
 weatherForm.addEventListener("submit", async (event) => {
