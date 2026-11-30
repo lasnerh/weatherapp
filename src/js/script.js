@@ -12,8 +12,7 @@ weatherForm.addEventListener("submit", async (event) => {
     try {
       const weatherData = await getWeatherData(city);
       const forecastData = await getForecastData(city);
-      displayWeatherInfo(weatherData);
-      displayForecastInfo(forecastData);
+      displayWeatherInfo(weatherData, forecastData);
     } catch (error) {
       console.error(error);
       displayError(error);
@@ -61,50 +60,44 @@ function createColumn(title, value) {
   return col;
 }
 
-// Row for forecastData
-function createRow(time, temp, wind, rain) {
+function createRow(time, value) {
   const row = document.createElement("div");
   const timeDisplay = document.createElement("span");
-  const tempDisplay = document.createElement("p");
-  const windDisplay = document.createElement("p");
-  const rainDisplay = document.createElement("p");
+  const valueDisplay = document.createElement("span");
 
   timeDisplay.textContent = time;
-  tempDisplay.textContent = temp;
-  windDisplay.textContent = wind;
-  rainDisplay.textContent = rain;
+  valueDisplay.textContent = value;
 
   row.classList.add("row");
-
   row.appendChild(timeDisplay);
-  row.appendChild(tempDisplay);
-  row.appendChild(windDisplay);
-  row.appendChild(rainDisplay);
+  row.appendChild(valueDisplay);
+
   return row;
 }
 
-function displayForecastInfo(data) {
-  const row = document.createElement("div");
-  row.classList.add("rows");
+function createWeatherColumn(title, currentValue, forecastData, getRowValue) {
+  const column = createColumn(title, currentValue);
 
-  data.list.forEach((entry) => {
+  const rows = document.createElement("div");
+  rows.classList.add("rows");
+
+  forecastData.list.forEach((entry) => {
     const time = entry.dt_txt.slice(11, 16);
-    const temp = `${entry.main.temp.toFixed(1)}°C`;
-    const wind = `${(entry.wind.speed * 3.6).toFixed(1)} km/h`;
-    const rain = `${Math.round(entry.pop * 100)}%`;
+    const value = getRowValue(entry);
 
-    row.appendChild(createRow(time, temp, wind, rain));
+    rows.appendChild(createRow(time, value));
   });
 
-  card.appendChild(row);
+  column.appendChild(rows);
+
+  return column;
 }
 
-function displayWeatherInfo(data) {
+function displayWeatherInfo(data, forecastData) {
   const {
     name: city,
     main: { temp, humidity },
     wind,
-    rain,
     weather: [{ description, id }],
   } = data;
 
@@ -113,14 +106,7 @@ function displayWeatherInfo(data) {
   card.textContent = "";
   card.style.display = "flex";
 
-  let rainMm = 0;
-
-  if (data.rain) {
-    rainMm = data.rain["1h"];
-  }
-
   // constants
-  const windKmh = wind.speed * 3.6; // API gives meters per second. 1 m/s equals 3.6 km/h so multiply by 3.6
   const cols = document.createElement("div");
   const cityDisplay = document.createElement("h1");
   const tempDisplay = document.createElement("p");
@@ -128,53 +114,130 @@ function displayWeatherInfo(data) {
   const descDisplay = document.createElement("p");
   const weatherSymbol = document.createElement("p");
 
-  // column Temperature
-  cols.appendChild(createColumn("Temperature", `${temp.toFixed(1)}°C`));
-  // column Wind
-  cols.appendChild(createColumn("Wind", `${windKmh.toFixed(1)} km/h`)); // toFixed(1) rounds to one decimal
-  // column Rain
-  cols.appendChild(createColumn("Rain", `${rainMm} mm`));
+  // Temperature
+  const tempColumn = createWeatherColumn(
+    "Temperature",
+    `${temp.toFixed(1)}°C`,
+    forecastData,
+    (entry) => `${entry.main.temp.toFixed(1)}°C`,
+  );
 
-  cols.classList.add("cols");
-  card.appendChild(cols);
+  // Wind
+  const windColumn = createWeatherColumn(
+    "Wind",
+    `${(wind.speed * 3.6).toFixed(1)} km/h`,
+    forecastData,
+    (entry) => `${(entry.wind.speed * 3.6).toFixed(1)} km/h`,
+  );
 
-  cityDisplay.textContent = city;
-  tempDisplay.textContent = `${temp.toFixed(1)}°C`;
-  humidityDisplay.textContent = `Humidity: ${humidity}%`;
-  descDisplay.textContent = description;
-  weatherSymbol.textContent = getWeatherSymbol(id);
+  // Rain
+  const rainColumn = createWeatherColumn(
+    "Rain",
+    `${Math.round(forecastData.list[0].pop * 100)}%`,
+    forecastData,
+    (entry) => `${Math.round(entry.pop * 100)}%`,
+  );
 
+  const columns = [tempColumn, rainColumn, windColumn];
+  const tabNames = ["Temperature", "Rain", "Wind"];
+
+  const tabs = document.createElement("div");
+  tabs.classList.add("tabs");
+
+  const tabButtons = tabNames.map((name, i) => {
+    const button = document.createElement("button");
+    button.textContent = name;
+
+    button.addEventListener("click", () => {
+      showTab(i);
+    });
+
+    tabs.appendChild(button);
+    return button;
+  });
+
+  // Current weather styling
   cityDisplay.classList.add("cityDisplay");
   tempDisplay.classList.add("tempDisplay");
   humidityDisplay.classList.add("humidityDisplay");
   descDisplay.classList.add("descDisplay");
   weatherSymbol.classList.add("weatherEmoji");
 
-  card.appendChild(cityDisplay);
-  card.appendChild(tempDisplay);
-  card.appendChild(humidityDisplay);
-  card.appendChild(descDisplay);
-  card.appendChild(weatherSymbol);
+  // Current weather content
+  cityDisplay.textContent = city;
+  tempDisplay.textContent = `${temp.toFixed(1)}°C`;
+  humidityDisplay.textContent = `Humidity: ${humidity}%`;
+  descDisplay.textContent = description;
+  weatherSymbol.innerHTML = getWeatherSymbol(id);
+
+  // Append current weather
+  const now = document.createElement("div");
+  now.classList.add("now");
+
+  const nowMain = document.createElement("div");
+  nowMain.classList.add("nowMain");
+
+  const nowSide = document.createElement("div");
+  nowSide.classList.add("nowSide");
+
+  nowMain.appendChild(weatherSymbol);
+  nowMain.appendChild(tempDisplay);
+  nowMain.appendChild(humidityDisplay);
+
+  nowSide.appendChild(cityDisplay);
+  nowSide.appendChild(descDisplay);
+
+  // Append current weather first
+  now.appendChild(nowMain);
+  now.appendChild(nowSide);
+  card.appendChild(now);
+
+  // Append tabs and columns
+  card.appendChild(tabs);
+  card.appendChild(cols);
+
+  cols.classList.add("cols");
+
+  cols.appendChild(tempColumn);
+  cols.appendChild(rainColumn);
+  cols.appendChild(windColumn);
+
+  // Tab functionality
+  function showTab(index) {
+    columns.forEach((col, i) => {
+      col.classList.toggle("active", i === index);
+    });
+
+    tabButtons.forEach((btn, i) => {
+      btn.classList.toggle("active", i === index);
+    });
+  }
+
+  showTab(0);
 }
 
 function getWeatherSymbol(weatherId) {
   switch (true) {
     case weatherId >= 200 && weatherId < 300:
-      return "⛈️";
-    case weatherId >= 300 && weatherId < 400:
-      return "🌧️";
-    case weatherId >= 500 && weatherId < 600:
-      return "🌧️";
+      return '<i class="fa-solid fa-cloud-bolt"></i>';
+
+    case weatherId >= 300 && weatherId < 600:
+      return '<i class="fa-solid fa-cloud-rain"></i>';
+
     case weatherId >= 600 && weatherId < 700:
-      return "❄️";
+      return '<i class="fa-solid fa-snowflake"></i>';
+
     case weatherId >= 700 && weatherId < 800:
-      return "🌬️";
+      return '<i class="fa-solid fa-smog"></i>';
+
     case weatherId === 800:
-      return "☀️";
-    case weatherId >= 801 && weatherId < 810:
-      return "☁️";
+      return '<i class="fa-solid fa-sun"></i>';
+
+    case weatherId > 800 && weatherId < 900:
+      return '<i class="fa-solid fa-cloud"></i>';
+
     default:
-      return "❌";
+      return '<i class="fa-solid fa-circle-question"></i>';
   }
 }
 
