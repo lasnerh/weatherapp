@@ -6,7 +6,7 @@ const apiKey = "889bbe94022d6b7275b74746d6474250";
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const city = cityInput.value;
+  const city = cityInput.value.trim();
 
   if (city) {
     try {
@@ -15,7 +15,7 @@ weatherForm.addEventListener("submit", async (event) => {
       displayWeatherInfo(weatherData, forecastData);
     } catch (error) {
       console.error(error);
-      displayError(error);
+      displayError(error.message);
     }
   } else {
     displayError("Please Enter a city");
@@ -23,24 +23,24 @@ weatherForm.addEventListener("submit", async (event) => {
 });
 
 async function getWeatherData(city) {
-  const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+  const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
 
   const response = await fetch(apiUrl);
 
   if (!response.ok) {
-    throw new Error("Could not fetch weather data 😡");
+    throw new Error("Could not fetch weather data");
   }
 
   return await response.json();
 }
 
 async function getForecastData(city) {
-  const apiUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric&cnt=8`;
+  const apiUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric&cnt=8`;
 
   const response = await fetch(apiUrl);
 
   if (!response.ok) {
-    throw new Error("Could not fetch weather data 😡");
+    throw new Error("Could not fetch forecast data");
   }
 
   return await response.json();
@@ -57,6 +57,7 @@ function createColumn(title, value) {
   col.classList.add("col");
   col.appendChild(heading);
   col.appendChild(valueDisplay);
+
   return col;
 }
 
@@ -75,21 +76,58 @@ function createRow(time, value) {
   return row;
 }
 
-function createWeatherColumn(title, currentValue, forecastData, getRowValue) {
-  const column = createColumn(title, currentValue);
+function createChart(labels, values, color, yMin, yMax) {
+  const box = document.createElement("div");
+  box.classList.add("chartBox");
+
+  const canvas = document.createElement("canvas");
+  box.appendChild(canvas);
+
+  new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          data: values,
+          borderColor: color,
+          fill: "start",
+          backgroundColor: color + "26",
+          tension: 0.4,
+          pointRadius: 0,
+        },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { offset: true, display: false },
+        y: { display: false, min: yMin, max: yMax },
+      },
+    },
+  });
+
+  return box;
+}
+
+function createWeatherColumn(options, forecastData) {
+  const { title, current, rowText, number, color, yMin, yMax } = options;
+
+  const column = createColumn(title, current);
+
+  const labels = forecastData.list.map((entry) => entry.dt_txt.slice(11, 16));
+  const values = forecastData.list.map(number);
 
   const rows = document.createElement("div");
   rows.classList.add("rows");
 
   forecastData.list.forEach((entry) => {
     const time = entry.dt_txt.slice(11, 16);
-    const value = getRowValue(entry);
-
-    rows.appendChild(createRow(time, value));
+    rows.appendChild(createRow(time, rowText(entry)));
   });
 
   column.appendChild(rows);
-
   return column;
 }
 
@@ -101,43 +139,55 @@ function displayWeatherInfo(data, forecastData) {
     weather: [{ description, id }],
   } = data;
 
-  console.log(data);
-
   card.textContent = "";
   card.style.display = "flex";
 
-  // constants
+  // Current weather elements
   const cols = document.createElement("div");
   const cityDisplay = document.createElement("h1");
   const tempDisplay = document.createElement("p");
-  const humidityDisplay = document.createElement("p");
   const descDisplay = document.createElement("p");
   const weatherSymbol = document.createElement("p");
 
-  // Temperature
+  // Temperature forecast
   const tempColumn = createWeatherColumn(
-    "Temperature",
-    `${temp.toFixed(1)}°C`,
+    {
+      title: "Temperature",
+      current: `${temp.toFixed(1)}°C`,
+      rowText: (entry) => `${entry.main.temp.toFixed(1)}°C`,
+      number: (entry) => entry.main.temp,
+      color: "#fbbc04",
+    },
     forecastData,
-    (entry) => `${entry.main.temp.toFixed(1)}°C`,
   );
 
-  // Wind
+  // Wind forecast
   const windColumn = createWeatherColumn(
-    "Wind",
-    `${(wind.speed * 3.6).toFixed(1)} km/h`,
+    {
+      title: "Wind",
+      current: `${(wind.speed * 3.6).toFixed(1)} km/h`,
+      rowText: (entry) => `${(entry.wind.speed * 3.6).toFixed(1)} km/h`,
+      number: (entry) => entry.wind.speed * 3.6,
+      color: "#81c995",
+    },
     forecastData,
-    (entry) => `${(entry.wind.speed * 3.6).toFixed(1)} km/h`,
   );
 
-  // Rain
+  // Rain forecast
   const rainColumn = createWeatherColumn(
-    "Rain",
-    `${Math.round(forecastData.list[0].pop * 100)}%`,
+    {
+      title: "Rain",
+      current: `${Math.round(forecastData.list[0].pop * 100)}%`,
+      rowText: (entry) => `${Math.round(entry.pop * 100)}%`,
+      number: (entry) => entry.pop * 100,
+      color: "#8ab4f8",
+      yMin: 0,
+      yMax: 100,
+    },
     forecastData,
-    (entry) => `${Math.round(entry.pop * 100)}%`,
   );
 
+  // Tabs
   const columns = [tempColumn, rainColumn, windColumn];
   const tabNames = ["Temperature", "Rain", "Wind"];
 
@@ -146,6 +196,7 @@ function displayWeatherInfo(data, forecastData) {
 
   const tabButtons = tabNames.map((name, i) => {
     const button = document.createElement("button");
+    button.type = "button";
     button.textContent = name;
 
     button.addEventListener("click", () => {
@@ -159,18 +210,16 @@ function displayWeatherInfo(data, forecastData) {
   // Current weather styling
   cityDisplay.classList.add("cityDisplay");
   tempDisplay.classList.add("tempDisplay");
-  humidityDisplay.classList.add("humidityDisplay");
   descDisplay.classList.add("descDisplay");
-  weatherSymbol.classList.add("weatherEmoji");
+  weatherSymbol.classList.add("weatherIcon");
 
   // Current weather content
   cityDisplay.textContent = city;
   tempDisplay.textContent = `${temp.toFixed(1)}°C`;
-  humidityDisplay.textContent = `Humidity: ${humidity}%`;
   descDisplay.textContent = description;
   weatherSymbol.innerHTML = getWeatherSymbol(id);
 
-  // Append current weather
+  // Main current weather layout
   const now = document.createElement("div");
   now.classList.add("now");
 
@@ -180,27 +229,52 @@ function displayWeatherInfo(data, forecastData) {
   const nowSide = document.createElement("div");
   nowSide.classList.add("nowSide");
 
+  // Details block
+  const details = document.createElement("div");
+  details.classList.add("details");
+
+  // Precipitation
+  const precipitationDisplay = document.createElement("p");
+  precipitationDisplay.textContent = `Precipitation: ${Math.round(forecastData.list[0].pop * 100)}%`;
+
+  // Humidity
+  const humidityDisplay = document.createElement("p");
+  humidityDisplay.textContent = `Humidity: ${humidity}%`;
+
+  // Wind
+  const windDisplay = document.createElement("p");
+  windDisplay.textContent = `Wind: ${(wind.speed * 3.6).toFixed(1)} km/h`;
+
+  // Append details
+  details.appendChild(precipitationDisplay);
+  details.appendChild(humidityDisplay);
+  details.appendChild(windDisplay);
+
+  // Build nowMain
   nowMain.appendChild(weatherSymbol);
   nowMain.appendChild(tempDisplay);
-  nowMain.appendChild(humidityDisplay);
+  nowMain.appendChild(details);
 
+  // Build nowSide
   nowSide.appendChild(cityDisplay);
   nowSide.appendChild(descDisplay);
 
-  // Append current weather first
+  // Build now
   now.appendChild(nowMain);
   now.appendChild(nowSide);
+
+  // Append current weather
   card.appendChild(now);
 
-  // Append tabs and columns
-  card.appendChild(tabs);
-  card.appendChild(cols);
-
+  // Append tabs and forecast columns
   cols.classList.add("cols");
 
   cols.appendChild(tempColumn);
   cols.appendChild(rainColumn);
   cols.appendChild(windColumn);
+
+  card.appendChild(tabs);
+  card.appendChild(cols);
 
   // Tab functionality
   function showTab(index) {

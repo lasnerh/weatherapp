@@ -41,7 +41,7 @@ body {
   border: none;
   border-radius: 10px;
   background: var(--surface);
-  color: #5f6368;
+  color: var(--text);
   font-family: inherit;
   font-size: 1rem;
   cursor: pointer;
@@ -50,6 +50,13 @@ body {
 .tabs button.active {
   background: var(--blue);
   color: var(--bg);
+}
+
+.details p {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.4;
 }
 
 .cityDisplay {
@@ -62,11 +69,7 @@ body {
   font-weight: var(--weight-temp-hero);
   margin: 0;
 }
-.humidityDisplay {
-  font-size: 0.9rem;
-  color: var(--muted);
-  margin: 0;
-}
+
 .descDisplay {
   font-size: 1rem;
   color: var(--muted);
@@ -78,7 +81,7 @@ body {
   margin: 20px;
 }
 .cityInput {
-  font-family: var(--weight-bold);
+  font-family: inherit;
   background: var(--surface);
   color: var(--text);
   padding: 10px;
@@ -90,7 +93,7 @@ body {
   width: 300px;
 }
 button[type="submit"] {
-  font-family: var(--weight-bold);
+  font-family: inherit;
   padding: 10px 20px;
   font-size: 2rem;
   background: var(--blue);
@@ -121,10 +124,12 @@ button[type="submit"] {
 .nowSide {
   text-align: right;
 }
-h1 {
-  margin-top: 0;
-  margin-bottom: 25px;
+
+.chartBox {
+  position: relative;
+  height: 200px;
 }
+
 p {
   font-size: 1.5rem;
   margin: 5px 0;
@@ -164,30 +169,8 @@ p {
   color: var(--muted);
 }
 
-.cityDisplay {
-  font-size: 3.5rem;
-  font-weight: var(--weight-medium);
-  color: var(--text);
-  margin-bottom: 25px;
-}
-.tempDisplay {
-  font-size: 3.5rem;
-  font-weight: var(--weight-temp-hero);
-  color: var(--text);
-  margin-bottom: 25px;
-}
-.humidityDisplay {
-  font-weight: var(--weight-regular);
-  margin-bottom: 25px;
-}
-.descDisplay {
-  font-style: italic;
-  font-weight: var(--weight-regular);
-  font-size: 2rem;
-}
-.weatherEmoji {
-  margin: 0;
-  font-size: 7.5rem;
+.weatherIcon {
+  font-size: 3rem;
 }
 .errorDisplay {
   font-size: 2.5rem;
