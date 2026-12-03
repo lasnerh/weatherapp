@@ -119,6 +119,8 @@ function createWeatherColumn(options, forecastData) {
   const labels = forecastData.list.map((entry) => entry.dt_txt.slice(11, 16));
   const values = forecastData.list.map(number);
 
+  column.appendChild(createChart(labels, values, color, yMin, yMax));
+
   const rows = document.createElement("div");
   rows.classList.add("rows");
 
