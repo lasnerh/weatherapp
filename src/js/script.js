@@ -1,7 +1,8 @@
 const weatherForm = document.querySelector(".weatherForm");
 const cityInput = document.querySelector(".cityInput");
 const card = document.querySelector(".app");
-const apiKey = "889bbe94022d6b7275b74746d6474250";
+const theme = "dark";
+const TIME_ZONE = "Europe/Berlin";
 
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -23,7 +24,7 @@ weatherForm.addEventListener("submit", async (event) => {
 });
 
 async function getWeatherData(city) {
-  const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
+  const apiUrl = `/api/weather?city=${encodeURIComponent(city)}`;
 
   const response = await fetch(apiUrl);
 
@@ -35,7 +36,7 @@ async function getWeatherData(city) {
 }
 
 async function getForecastData(city) {
-  const apiUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric&cnt=8`;
+  const apiUrl = `/api/forecast?city=${encodeURIComponent(city)}`;
 
   const response = await fetch(apiUrl);
 
@@ -44,6 +45,22 @@ async function getForecastData(city) {
   }
 
   return await response.json();
+}
+
+function formatTime(unixSeconds) {
+  return new Date(unixSeconds * 1000).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  });
+}
+
+function formatDateTime(unixSeconds) {
+  const weekday = new Date(unixSeconds * 1000).toLocaleDateString("en-US", {
+    weekday: "long",
+    timeZone: TIME_ZONE,
+  });
+  return `${weekday} ${formatTime(unixSeconds)}`;
 }
 
 function createColumn(title, value) {
@@ -61,16 +78,22 @@ function createColumn(title, value) {
   return col;
 }
 
-function createRow(time, value) {
+function createRow(time, value, iconFile) {
   const row = document.createElement("div");
   const timeDisplay = document.createElement("span");
   const valueDisplay = document.createElement("span");
+
+  const icon = document.createElement("img");
+  icon.src = `icons/${theme}/${iconFile}`;
+  icon.alt = "";
+  icon.classList.add("rowIcon");
 
   timeDisplay.textContent = time;
   valueDisplay.textContent = value;
 
   row.classList.add("row");
   row.appendChild(timeDisplay);
+  row.appendChild(icon);
   row.appendChild(valueDisplay);
 
   return row;
@@ -116,7 +139,7 @@ function createWeatherColumn(options, forecastData) {
 
   const column = createColumn(title, current);
 
-  const labels = forecastData.list.map((entry) => entry.dt_txt.slice(11, 16));
+  const labels = forecastData.list.map((entry) => formatTime(entry.dt));
   const values = forecastData.list.map(number);
 
   column.appendChild(createChart(labels, values, color, yMin, yMax));
@@ -125,8 +148,11 @@ function createWeatherColumn(options, forecastData) {
   rows.classList.add("rows");
 
   forecastData.list.forEach((entry) => {
-    const time = entry.dt_txt.slice(11, 16);
-    rows.appendChild(createRow(time, rowText(entry)));
+    const time = formatTime(entry.dt);
+    const isNight = entry.sys.pod === "n";
+    const iconFile = getWeatherIcon(entry.weather[0].id, isNight);
+
+    rows.appendChild(createRow(time, rowText(entry), iconFile));
   });
 
   column.appendChild(rows);
@@ -138,18 +164,21 @@ function displayWeatherInfo(data, forecastData) {
     name: city,
     main: { temp, humidity },
     wind,
-    weather: [{ description, id }],
+    weather: [{ description, id, icon }],
   } = data;
 
   card.textContent = "";
   card.style.display = "flex";
 
+  const isNight = icon.endsWith("n");
+
   // Current weather elements
   const cols = document.createElement("div");
   const cityDisplay = document.createElement("h1");
+  const timeDisplay = document.createElement("p");
   const tempDisplay = document.createElement("p");
   const descDisplay = document.createElement("p");
-  const weatherSymbol = document.createElement("p");
+  const weatherSymbol = document.createElement("img");
 
   // Temperature forecast
   const tempColumn = createWeatherColumn(
@@ -211,15 +240,18 @@ function displayWeatherInfo(data, forecastData) {
 
   // Current weather styling
   cityDisplay.classList.add("cityDisplay");
+  timeDisplay.classList.add("timeDisplay");
   tempDisplay.classList.add("tempDisplay");
   descDisplay.classList.add("descDisplay");
   weatherSymbol.classList.add("weatherIcon");
 
   // Current weather content
   cityDisplay.textContent = city;
+  timeDisplay.textContent = formatDateTime(data.dt);
   tempDisplay.textContent = `${temp.toFixed(1)}°C`;
   descDisplay.textContent = description;
-  weatherSymbol.innerHTML = getWeatherSymbol(id);
+  weatherSymbol.src = `icons/${theme}/${getWeatherIcon(id, isNight)}`;
+  weatherSymbol.alt = description;
 
   // Main current weather layout
   const now = document.createElement("div");
@@ -259,6 +291,7 @@ function displayWeatherInfo(data, forecastData) {
 
   // Build nowSide
   nowSide.appendChild(cityDisplay);
+  nowSide.appendChild(timeDisplay);
   nowSide.appendChild(descDisplay);
 
   // Build now
@@ -292,28 +325,22 @@ function displayWeatherInfo(data, forecastData) {
   showTab(0);
 }
 
-function getWeatherSymbol(weatherId) {
+function getWeatherIcon(weatherId, isNight) {
   switch (true) {
-    case weatherId >= 200 && weatherId < 300:
-      return '<i class="fa-solid fa-cloud-bolt"></i>';
-
-    case weatherId >= 300 && weatherId < 600:
-      return '<i class="fa-solid fa-cloud-rain"></i>';
-
-    case weatherId >= 600 && weatherId < 700:
-      return '<i class="fa-solid fa-snowflake"></i>';
-
-    case weatherId >= 700 && weatherId < 800:
-      return '<i class="fa-solid fa-smog"></i>';
-
     case weatherId === 800:
-      return '<i class="fa-solid fa-sun"></i>';
-
+      return isNight ? "clear_night.svg" : "sunny.svg";
+    case weatherId >= 200 && weatherId < 300:
+      return "thunderstorms.svg";
+    case weatherId >= 300 && weatherId < 600:
+      return "cloudy_with_rain.svg";
+    case weatherId >= 600 && weatherId < 700:
+      return "heavy_snow.svg";
+    case weatherId >= 700 && weatherId < 800:
+      return "cloudy.svg"; // no fog icon in dark/
     case weatherId > 800 && weatherId < 900:
-      return '<i class="fa-solid fa-cloud"></i>';
-
+      return "cloudy.svg";
     default:
-      return '<i class="fa-solid fa-circle-question"></i>';
+      return "cloudy.svg";
   }
 }
 

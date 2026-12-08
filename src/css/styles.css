@@ -30,48 +30,55 @@ body {
 /* Tab navigation */
 .tabs {
   display: flex;
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  margin: 20px 0;
+  margin: 20px 0 16px;
 }
 
 .tabs button {
-  padding: 12px 24px;
+  background: none;
   border: none;
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  padding: 6px 12px;
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
+.tabs button:first-child {
+  padding-left: 0;
+}
+
+.tabs button + button {
+  border-left: 1px solid var(--line);
+}
+
 .tabs button.active {
-  background: var(--blue);
-  color: var(--bg);
+  color: var(--text);
+  border-bottom-color: var(--accent);
 }
 
 .details p {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   color: var(--muted);
   margin: 0;
   line-height: 1.4;
 }
 
 .cityDisplay {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: var(--weight-regular);
   margin: 0;
 }
 .tempDisplay {
-  font-size: 3.5rem;
+  font-size: 3rem;
   font-weight: var(--weight-temp-hero);
   margin: 0;
 }
 
+.timeDisplay,
 .descDisplay {
-  font-size: 1rem;
+  font-size: 0.875rem;
   color: var(--muted);
   font-style: normal;
   margin: 0;
@@ -131,7 +138,6 @@ button[type="submit"] {
 }
 
 p {
-  font-size: 1.5rem;
   margin: 5px 0;
 }
 
@@ -150,6 +156,11 @@ p {
   display: block;
 }
 
+.rowIcon {
+  width: 32px;
+  height: 32px;
+}
+
 .rows {
   display: flex;
   margin-top: 16px;
@@ -161,7 +172,7 @@ p {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -170,7 +181,8 @@ p {
 }
 
 .weatherIcon {
-  font-size: 3rem;
+  width: 54px;
+  height: 54px;
 }
 .errorDisplay {
   font-size: 2.5rem;
