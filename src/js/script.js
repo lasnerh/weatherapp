@@ -2,7 +2,6 @@ const weatherForm = document.querySelector(".weatherForm");
 const cityInput = document.querySelector(".cityInput");
 const card = document.querySelector(".app");
 const theme = "dark";
-const TIME_ZONE = "Europe/Berlin";
 
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -47,20 +46,30 @@ async function getForecastData(city) {
   return await response.json();
 }
 
-function formatTime(unixSeconds) {
-  return new Date(unixSeconds * 1000).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: TIME_ZONE,
-  });
+function formatTime(timestamp, offsetSeconds) {
+  return new Date((timestamp + offsetSeconds) * 1000).toLocaleTimeString(
+    "en-GB",
+    {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    },
+  );
 }
 
-function formatDateTime(unixSeconds) {
-  const weekday = new Date(unixSeconds * 1000).toLocaleDateString("en-US", {
+function formatDateTime(timestamp, offsetSeconds) {
+  const weekday = new Date(
+    (timestamp + offsetSeconds) * 1000,
+  ).toLocaleDateString("en-US", {
     weekday: "long",
-    timeZone: TIME_ZONE,
+    timeZone: "UTC",
   });
-  return `${weekday} ${formatTime(unixSeconds)}`;
+  return `${weekday} ${formatTime(timestamp, offsetSeconds)}`;
+}
+
+// Helper
+function formatTemp(value) {
+  return `${Math.round(value)}°C`;
 }
 
 function createColumn(title, value) {
@@ -98,6 +107,8 @@ function createRow(time, value, iconFile) {
 
   return row;
 }
+
+console.log();
 
 function createChart(labels, values, color, yMin, yMax) {
   const box = document.createElement("div");
@@ -137,9 +148,13 @@ function createChart(labels, values, color, yMin, yMax) {
 function createWeatherColumn(options, forecastData) {
   const { title, current, rowText, number, color, yMin, yMax } = options;
 
+  const offsetSeconds = forecastData.city.timezone;
   const column = createColumn(title, current);
 
-  const labels = forecastData.list.map((entry) => formatTime(entry.dt));
+  const labels = forecastData.list.map((entry) =>
+    formatTime(entry.dt, offsetSeconds),
+  );
+
   const values = forecastData.list.map(number);
 
   column.appendChild(createChart(labels, values, color, yMin, yMax));
@@ -148,7 +163,7 @@ function createWeatherColumn(options, forecastData) {
   rows.classList.add("rows");
 
   forecastData.list.forEach((entry) => {
-    const time = formatTime(entry.dt);
+    const time = formatTime(entry.dt, offsetSeconds);
     const isNight = entry.sys.pod === "n";
     const iconFile = getWeatherIcon(entry.weather[0].id, isNight);
 
@@ -184,8 +199,8 @@ function displayWeatherInfo(data, forecastData) {
   const tempColumn = createWeatherColumn(
     {
       title: "Temperature",
-      current: `${temp.toFixed(1)}°C`,
-      rowText: (entry) => `${entry.main.temp.toFixed(1)}°C`,
+      current: formatTemp(temp),
+      rowText: (entry) => formatTemp(entry.main.temp),
       number: (entry) => entry.main.temp,
       color: "#fbbc04",
     },
@@ -196,8 +211,8 @@ function displayWeatherInfo(data, forecastData) {
   const windColumn = createWeatherColumn(
     {
       title: "Wind",
-      current: `${(wind.speed * 3.6).toFixed(1)} km/h`,
-      rowText: (entry) => `${(entry.wind.speed * 3.6).toFixed(1)} km/h`,
+      current: `${Math.round(wind.speed * 3.6)} km/h`,
+      rowText: (entry) => `${Math.round(entry.wind.speed * 3.6)} km/h`,
       number: (entry) => entry.wind.speed * 3.6,
       color: "#81c995",
     },
@@ -247,8 +262,8 @@ function displayWeatherInfo(data, forecastData) {
 
   // Current weather content
   cityDisplay.textContent = city;
-  timeDisplay.textContent = formatDateTime(data.dt);
-  tempDisplay.textContent = `${temp.toFixed(1)}°C`;
+  timeDisplay.textContent = formatDateTime(data.dt, data.timezone);
+  tempDisplay.textContent = formatTemp(temp);
   descDisplay.textContent = description;
   weatherSymbol.src = `icons/${theme}/${getWeatherIcon(id, isNight)}`;
   weatherSymbol.alt = description;
@@ -277,7 +292,7 @@ function displayWeatherInfo(data, forecastData) {
 
   // Wind
   const windDisplay = document.createElement("p");
-  windDisplay.textContent = `Wind: ${(wind.speed * 3.6).toFixed(1)} km/h`;
+  windDisplay.textContent = `Wind: ${Math.round(wind.speed * 3.6)} km/h`;
 
   // Append details
   details.appendChild(precipitationDisplay);
@@ -336,7 +351,7 @@ function getWeatherIcon(weatherId, isNight) {
     case weatherId >= 600 && weatherId < 700:
       return "heavy_snow.svg";
     case weatherId >= 700 && weatherId < 800:
-      return "cloudy.svg"; // no fog icon in dark/
+      return "cloudy.svg";
     case weatherId > 800 && weatherId < 900:
       return "cloudy.svg";
     default:
