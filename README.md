@@ -1,20 +1,14 @@
-# Google Weather Replica
+# <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1280px-Google_%22G%22_logo.svg.png" width="32" height="32" align="center" /> Google Weather Replica
+
+<p align="left">
+  <img src="https://img.shields.io/badge/JavaScript-ES6+-yellow?logo=javascript" />
+  <img src="https://img.shields.io/badge/Node.js-green?logo=node.js&logoColor=white" />
+  <img src="https://img.shields.io/badge/Open--Meteo-API-blue" />
+  <img src="https://img.shields.io/badge/OpenWeather-API-orange" />
+  <img src="https://img.shields.io/badge/License-MIT-green" />
+</p>
 
 > **Disclaimer:** This is an independent, unofficial recreation of Google Weather. It is not affiliated with, endorsed by, sponsored by, or associated with Google LLC.
-
-## Features
-
-- Google Weather-inspired user interface
-- Weather information and forecasts
-- Responsive design
-- Modern and minimal interface
-
-## Technologies
-
-- JavaScript
-- CSS
-- HTML
-- Node.js
 
 ## Installation
 
