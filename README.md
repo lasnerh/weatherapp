@@ -1,4 +1,4 @@
-# <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1280px-Google_%22G%22_logo.svg.png" width="32" height="32" align="center" /> Google Weather Replica
+# <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1280px-Google_%22G%22_logo.svg.png" width="30" height="30" style="vertical-align: middle;" /> Google Weather Replica
 
 <p align="left">
   <img src="https://img.shields.io/badge/JavaScript-ES6+-yellow?logo=javascript" />
