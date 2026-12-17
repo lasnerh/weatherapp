@@ -1,17 +1,25 @@
+import { fetchForecast, fetchSuggestions, fetchWeather } from "./api.js";
+import {
+  formatPercent,
+  formatTemp,
+  formatTime,
+  formatWeekdayAndTime,
+  formatWindSpeed,
+  toKmh,
+} from "./format.js";
+import { getIconPath } from "./icons.js";
+
 const weatherForm = document.querySelector(".weatherForm");
 const cityInput = document.querySelector(".cityInput");
 const card = document.querySelector(".app");
-const theme = "dark";
 
 const searchBox = document.querySelector(".searchBox");
 const suggestionList = document.querySelector(".suggestions");
 let debounceTimer;
 let selectedPlace = null;
-let activeIndex = -1;
 
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-
   hideSuggestions();
 
   const city = cityInput.value.trim();
@@ -19,8 +27,8 @@ weatherForm.addEventListener("submit", async (event) => {
 
   if (city) {
     try {
-      const weatherData = await getWeatherData(place);
-      const forecastData = await getForecastData(place);
+      const weatherData = await fetchWeather(place);
+      const forecastData = await fetchForecast(place);
       displayWeatherInfo(weatherData, forecastData);
     } catch (error) {
       console.error(error);
@@ -41,22 +49,12 @@ cityInput.addEventListener("input", () => {
     return;
   }
 
-  // wait 250ms after the last keystroke so "berlin" sends 1 request not 6
   debounceTimer = setTimeout(() => loadSuggestions(query), 250);
 });
 
 async function loadSuggestions(query) {
   try {
-    const response = await fetch(
-      `/api/suggest?city=${encodeURIComponent(query)}`,
-    );
-    if (!response.ok) {
-      hideSuggestions();
-      return;
-    }
-
-    const places = await response.json();
-
+    const places = await fetchSuggestions(query);
     // ignore answers that arrive after the user typed something else
     if (query !== cityInput.value.trim()) return;
 
@@ -69,7 +67,6 @@ async function loadSuggestions(query) {
 
 function showSuggestions(places) {
   suggestionList.textContent = "";
-  activeIndex = -1;
 
   if (places.length === 0) {
     hideSuggestions();
@@ -106,58 +103,11 @@ function showSuggestions(places) {
 
 function hideSuggestions() {
   searchBox.classList.remove("open");
-  activeIndex = -1;
 }
 
 document.addEventListener("click", (event) => {
   if (!searchBox.contains(event.target)) hideSuggestions();
 });
-
-async function getWeatherData(place) {
-  const response = await fetch(`/api/weather?${new URLSearchParams(place)}`);
-
-  if (!response.ok) {
-    throw new Error("Could not fetch weather data");
-  }
-
-  return await response.json();
-}
-
-async function getForecastData(place) {
-  const response = await fetch(`/api/forecast?${new URLSearchParams(place)}`);
-
-  if (!response.ok) {
-    throw new Error("Could not fetch forecast data");
-  }
-
-  return await response.json();
-}
-
-function formatTime(timestamp, offsetSeconds) {
-  return new Date((timestamp + offsetSeconds) * 1000).toLocaleTimeString(
-    "en-GB",
-    {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "UTC",
-    },
-  );
-}
-
-function formatDateTime(timestamp, offsetSeconds) {
-  const weekday = new Date(
-    (timestamp + offsetSeconds) * 1000,
-  ).toLocaleDateString("en-US", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-  return `${weekday} ${formatTime(timestamp, offsetSeconds)}`;
-}
-
-// Helper
-function formatTemp(value) {
-  return `${Math.round(value)}°C`;
-}
 
 function createColumn(title, value) {
   const col = document.createElement("div");
@@ -174,13 +124,13 @@ function createColumn(title, value) {
   return col;
 }
 
-function createRow(time, value, iconFile) {
+function createRow(time, value, iconPath) {
   const row = document.createElement("div");
   const timeDisplay = document.createElement("span");
   const valueDisplay = document.createElement("span");
 
   const icon = document.createElement("img");
-  icon.src = `icons/${theme}/${iconFile}`;
+  icon.src = iconPath;
   icon.alt = "";
   icon.classList.add("rowIcon");
 
@@ -250,9 +200,9 @@ function createWeatherColumn(options, forecastData) {
   forecastData.list.forEach((entry) => {
     const time = formatTime(entry.dt, offsetSeconds);
     const isNight = entry.sys.pod === "n";
-    const iconFile = getWeatherIcon(entry.weather[0].id, isNight);
+    const iconPath = getIconPath(entry.weather[0].id, isNight);
 
-    rows.appendChild(createRow(time, rowText(entry), iconFile));
+    rows.appendChild(createRow(time, rowText(entry), iconPath));
   });
 
   column.appendChild(rows);
@@ -296,9 +246,9 @@ function displayWeatherInfo(data, forecastData) {
   const windColumn = createWeatherColumn(
     {
       title: "Wind",
-      current: `${Math.round(wind.speed * 3.6)} km/h`,
-      rowText: (entry) => `${Math.round(entry.wind.speed * 3.6)} km/h`,
-      number: (entry) => entry.wind.speed * 3.6,
+      current: formatWindSpeed(wind.speed),
+      rowText: (entry) => formatWindSpeed(entry.wind.speed),
+      number: (entry) => toKmh(entry.wind.speed),
       color: "#81c995",
     },
     forecastData,
@@ -308,8 +258,8 @@ function displayWeatherInfo(data, forecastData) {
   const rainColumn = createWeatherColumn(
     {
       title: "Rain",
-      current: `${Math.round(forecastData.list[0].pop * 100)}%`,
-      rowText: (entry) => `${Math.round(entry.pop * 100)}%`,
+      current: formatPercent(forecastData.list[0].pop),
+      rowText: (entry) => formatPercent(entry.pop),
       number: (entry) => entry.pop * 100,
       color: "#8ab4f8",
       yMin: 0,
@@ -347,10 +297,10 @@ function displayWeatherInfo(data, forecastData) {
 
   // Current weather content
   cityDisplay.textContent = city;
-  timeDisplay.textContent = formatDateTime(data.dt, data.timezone);
+  timeDisplay.textContent = formatWeekdayAndTime(data.dt, data.timezone);
   tempDisplay.textContent = formatTemp(temp);
   descDisplay.textContent = description;
-  weatherSymbol.src = `icons/${theme}/${getWeatherIcon(id, isNight)}`;
+  weatherSymbol.src = getIconPath(id, isNight);
   weatherSymbol.alt = description;
 
   // Main current weather layout
@@ -369,7 +319,7 @@ function displayWeatherInfo(data, forecastData) {
 
   // Precipitation
   const precipitationDisplay = document.createElement("p");
-  precipitationDisplay.textContent = `Precipitation: ${Math.round(forecastData.list[0].pop * 100)}%`;
+  precipitationDisplay.textContent = `Precipitation: ${formatPercent(forecastData.list[0].pop)}`;
 
   // Humidity
   const humidityDisplay = document.createElement("p");
@@ -377,7 +327,7 @@ function displayWeatherInfo(data, forecastData) {
 
   // Wind
   const windDisplay = document.createElement("p");
-  windDisplay.textContent = `Wind: ${Math.round(wind.speed * 3.6)} km/h`;
+  windDisplay.textContent = `Wind: ${formatWindSpeed(wind.speed)}`;
 
   // Append details
   details.appendChild(precipitationDisplay);
@@ -423,25 +373,6 @@ function displayWeatherInfo(data, forecastData) {
   }
 
   showTab(0);
-}
-
-function getWeatherIcon(weatherId, isNight) {
-  switch (true) {
-    case weatherId === 800:
-      return isNight ? "clear_night.svg" : "sunny.svg";
-    case weatherId >= 200 && weatherId < 300:
-      return "thunderstorms.svg";
-    case weatherId >= 300 && weatherId < 600:
-      return "cloudy_with_rain.svg";
-    case weatherId >= 600 && weatherId < 700:
-      return "heavy_snow.svg";
-    case weatherId >= 700 && weatherId < 800:
-      return "cloudy.svg";
-    case weatherId > 800 && weatherId < 900:
-      return "cloudy.svg";
-    default:
-      return "cloudy.svg";
-  }
 }
 
 function displayError(message) {
