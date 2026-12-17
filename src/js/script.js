@@ -3,15 +3,24 @@ const cityInput = document.querySelector(".cityInput");
 const card = document.querySelector(".app");
 const theme = "dark";
 
+const searchBox = document.querySelector(".searchBox");
+const suggestionList = document.querySelector(".suggestions");
+let debounceTimer;
+let selectedPlace = null;
+let activeIndex = -1;
+
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
+  hideSuggestions();
+
   const city = cityInput.value.trim();
+  const place = selectedPlace || { city };
 
   if (city) {
     try {
-      const weatherData = await getWeatherData(city);
-      const forecastData = await getForecastData(city);
+      const weatherData = await getWeatherData(place);
+      const forecastData = await getForecastData(place);
       displayWeatherInfo(weatherData, forecastData);
     } catch (error) {
       console.error(error);
@@ -22,10 +31,90 @@ weatherForm.addEventListener("submit", async (event) => {
   }
 });
 
-async function getWeatherData(city) {
-  const apiUrl = `/api/weather?city=${encodeURIComponent(city)}`;
+cityInput.addEventListener("input", () => {
+  selectedPlace = null;
+  clearTimeout(debounceTimer);
+  const query = cityInput.value.trim();
 
-  const response = await fetch(apiUrl);
+  if (query.length < 3) {
+    hideSuggestions();
+    return;
+  }
+
+  // wait 250ms after the last keystroke so "berlin" sends 1 request not 6
+  debounceTimer = setTimeout(() => loadSuggestions(query), 250);
+});
+
+async function loadSuggestions(query) {
+  try {
+    const response = await fetch(
+      `/api/suggest?city=${encodeURIComponent(query)}`,
+    );
+    if (!response.ok) {
+      hideSuggestions();
+      return;
+    }
+
+    const places = await response.json();
+
+    // ignore answers that arrive after the user typed something else
+    if (query !== cityInput.value.trim()) return;
+
+    showSuggestions(places);
+  } catch (error) {
+    console.error(error);
+    hideSuggestions();
+  }
+}
+
+function showSuggestions(places) {
+  suggestionList.textContent = "";
+  activeIndex = -1;
+
+  if (places.length === 0) {
+    hideSuggestions();
+    return;
+  }
+
+  places.forEach((place) => {
+    const item = document.createElement("li");
+
+    const icon = document.createElement("i");
+    icon.className = "fa-solid fa-location-dot";
+
+    const name = document.createElement("span");
+    name.textContent = place.name;
+
+    const region = document.createElement("span");
+    region.classList.add("suggestionRegion");
+    region.textContent = place.region;
+
+    item.append(icon, name, region);
+
+    item.addEventListener("click", () => {
+      selectedPlace = { lat: place.lat, lon: place.lon };
+      cityInput.value = `${place.name}, ${place.region}`;
+      hideSuggestions();
+      weatherForm.requestSubmit();
+    });
+
+    suggestionList.appendChild(item);
+  });
+
+  searchBox.classList.add("open");
+}
+
+function hideSuggestions() {
+  searchBox.classList.remove("open");
+  activeIndex = -1;
+}
+
+document.addEventListener("click", (event) => {
+  if (!searchBox.contains(event.target)) hideSuggestions();
+});
+
+async function getWeatherData(place) {
+  const response = await fetch(`/api/weather?${new URLSearchParams(place)}`);
 
   if (!response.ok) {
     throw new Error("Could not fetch weather data");
@@ -34,10 +123,8 @@ async function getWeatherData(city) {
   return await response.json();
 }
 
-async function getForecastData(city) {
-  const apiUrl = `/api/forecast?city=${encodeURIComponent(city)}`;
-
-  const response = await fetch(apiUrl);
+async function getForecastData(place) {
+  const response = await fetch(`/api/forecast?${new URLSearchParams(place)}`);
 
   if (!response.ok) {
     throw new Error("Could not fetch forecast data");
@@ -107,8 +194,6 @@ function createRow(time, value, iconFile) {
 
   return row;
 }
-
-console.log();
 
 function createChart(labels, values, color, yMin, yMax) {
   const box = document.createElement("div");

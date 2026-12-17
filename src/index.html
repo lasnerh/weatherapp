@@ -10,11 +10,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Weather</title>
     <link rel="stylesheet" href="css/styles.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    />
   </head>
   <body>
     <form class="weatherForm">
-      <input type="text" class="cityInput" placeholder="Enter City" />
-      <button type="submit">Search</button>
+      <div class="searchBox">
+        <button type="submit" class="searchButton" aria-label="Seatch">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <input
+          type="text"
+          class="cityInput"
+          placeholder="Enter City"
+          autocomplete="off"
+        />
+        <ul class="suggestions"></ul>
+      </div>
     </form>
 
     <main class="app" style="display: none"></main>
