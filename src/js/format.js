@@ -10,12 +10,12 @@ export function formatTemp(celsius) {
   return `${Math.round(celsius)}°C`;
 }
 
-export function formatWindSpeed(metersPerSecond) {
-  return `${Math.round(toKmh(metersPerSecond))} km/h`;
+export function formatWindSpeed(kmh) {
+  return `${Math.round(kmh)} km/h`;
 }
 
-export function formatPercent(fraction) {
-  return `${Math.round(fraction * 100)}%`;
+export function formatPercent(percent) {
+  return `${Math.round(percent)}%`;
 }
 
 export function formatTime(timestamp, utcOffsetSeconds) {

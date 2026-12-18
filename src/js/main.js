@@ -1,13 +1,8 @@
 import { fetchForecast, fetchSuggestions, fetchWeather } from "./api.js";
-import {
-  formatPercent,
-  formatTemp,
-  formatTime,
-  formatWeekdayAndTime,
-  formatWindSpeed,
-  toKmh,
-} from "./format.js";
+import { makeElement, readCssVariable } from "./dom.js";
+import { formatPercent, formatTime, formatWeekdayAndTime } from "./format.js";
 import { getIconPath } from "./icons.js";
+import { METRICS, RAIN, TEMPERATURE, WIND } from "./metrics.js";
 
 const weatherForm = document.querySelector(".weatherForm");
 const cityInput = document.querySelector(".cityInput");
@@ -18,8 +13,11 @@ const suggestionList = document.querySelector(".suggestions");
 let debounceTimer;
 let selectedPlace = null;
 
+// Search
+
 weatherForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+
   hideSuggestions();
 
   const city = cityInput.value.trim();
@@ -49,12 +47,14 @@ cityInput.addEventListener("input", () => {
     return;
   }
 
+  // wait 250ms after the last keystroke so "berlin" sends 1 request not 6
   debounceTimer = setTimeout(() => loadSuggestions(query), 250);
 });
 
 async function loadSuggestions(query) {
   try {
     const places = await fetchSuggestions(query);
+
     // ignore answers that arrive after the user typed something else
     if (query !== cityInput.value.trim()) return;
 
@@ -74,19 +74,12 @@ function showSuggestions(places) {
   }
 
   places.forEach((place) => {
-    const item = document.createElement("li");
-
-    const icon = document.createElement("i");
-    icon.className = "fa-solid fa-location-dot";
-
-    const name = document.createElement("span");
-    name.textContent = place.name;
-
-    const region = document.createElement("span");
-    region.classList.add("suggestionRegion");
-    region.textContent = place.region;
-
-    item.append(icon, name, region);
+    const item = makeElement("li");
+    item.append(
+      makeElement("i", "fa-solid fa-location-dot"),
+      makeElement("span", "", place.name),
+      makeElement("span", "suggestionRegion", place.region),
+    );
 
     item.addEventListener("click", () => {
       selectedPlace = { lat: place.lat, lon: place.lon };
@@ -109,59 +102,39 @@ document.addEventListener("click", (event) => {
   if (!searchBox.contains(event.target)) hideSuggestions();
 });
 
-function createColumn(title, value) {
-  const col = document.createElement("div");
-  const heading = document.createElement("h2");
-  const valueDisplay = document.createElement("p");
-
-  heading.textContent = title;
-  valueDisplay.textContent = value;
-
-  col.classList.add("col");
-  col.appendChild(heading);
-  col.appendChild(valueDisplay);
-
-  return col;
-}
+// Rendering
 
 function createRow(time, value, iconPath) {
-  const row = document.createElement("div");
-  const timeDisplay = document.createElement("span");
-  const valueDisplay = document.createElement("span");
+  const row = makeElement("div", "row");
 
-  const icon = document.createElement("img");
+  const icon = makeElement("img", "rowIcon");
   icon.src = iconPath;
   icon.alt = "";
-  icon.classList.add("rowIcon");
 
-  timeDisplay.textContent = time;
-  valueDisplay.textContent = value;
-
-  row.classList.add("row");
-  row.appendChild(timeDisplay);
-  row.appendChild(icon);
-  row.appendChild(valueDisplay);
+  row.append(
+    makeElement("span", "", time),
+    icon,
+    makeElement("span", "", value),
+  );
 
   return row;
 }
 
-function createChart(labels, values, color, yMin, yMax) {
-  const box = document.createElement("div");
-  box.classList.add("chartBox");
-
-  const canvas = document.createElement("canvas");
+function createChart(labels, values, metric) {
+  const box = makeElement("div", "chartBox");
+  const canvas = makeElement("canvas");
   box.appendChild(canvas);
 
   new Chart(canvas, {
     type: "line",
     data: {
-      labels: labels,
+      labels,
       datasets: [
         {
           data: values,
-          borderColor: color,
+          borderColor: readCssVariable(metric.colorVar),
+          backgroundColor: readCssVariable(metric.fillVar),
           fill: "start",
-          backgroundColor: color + "26",
           tension: 0.4,
           pointRadius: 0,
         },
@@ -172,7 +145,7 @@ function createChart(labels, values, color, yMin, yMax) {
       plugins: { legend: { display: false } },
       scales: {
         x: { offset: true, display: false },
-        y: { display: false, min: yMin, max: yMax },
+        y: { display: false, min: metric.yMin, max: metric.yMax },
       },
     },
   });
@@ -180,207 +153,123 @@ function createChart(labels, values, color, yMin, yMax) {
   return box;
 }
 
-function createWeatherColumn(options, forecastData) {
-  const { title, current, rowText, number, color, yMin, yMax } = options;
+// one tab panel
+function createMetricPanel(metric, forecastData) {
+  const utcOffset = forecastData.city.timezone;
+  const entries = forecastData.list;
 
-  const offsetSeconds = forecastData.city.timezone;
-  const column = createColumn(title, current);
+  const panel = makeElement("div", "col");
 
-  const labels = forecastData.list.map((entry) =>
-    formatTime(entry.dt, offsetSeconds),
-  );
+  const labels = entries.map((entry) => formatTime(entry.dt, utcOffset));
+  const values = entries.map(metric.read);
+  panel.appendChild(createChart(labels, values, metric));
 
-  const values = forecastData.list.map(number);
-
-  column.appendChild(createChart(labels, values, color, yMin, yMax));
-
-  const rows = document.createElement("div");
-  rows.classList.add("rows");
-
-  forecastData.list.forEach((entry) => {
-    const time = formatTime(entry.dt, offsetSeconds);
+  const rows = makeElement("div", "rows");
+  entries.forEach((entry) => {
     const isNight = entry.sys.pod === "n";
-    const iconPath = getIconPath(entry.weather[0].id, isNight);
-
-    rows.appendChild(createRow(time, rowText(entry), iconPath));
+    rows.appendChild(
+      createRow(
+        formatTime(entry.dt, utcOffset),
+        metric.format(metric.read(entry)),
+        getIconPath(entry.weather[0].id, isNight),
+      ),
+    );
   });
+  panel.appendChild(rows);
 
-  column.appendChild(rows);
-  return column;
+  return panel;
 }
 
-function displayWeatherInfo(data, forecastData) {
-  const {
-    name: city,
-    main: { temp, humidity },
-    wind,
-    weather: [{ description, id, icon }],
-  } = data;
+function createTabs(titles, panels) {
+  const tabs = makeElement("div", "tabs");
 
-  card.textContent = "";
-  card.style.display = "flex";
-
-  const isNight = icon.endsWith("n");
-
-  // Current weather elements
-  const cols = document.createElement("div");
-  const cityDisplay = document.createElement("h1");
-  const timeDisplay = document.createElement("p");
-  const tempDisplay = document.createElement("p");
-  const descDisplay = document.createElement("p");
-  const weatherSymbol = document.createElement("img");
-
-  // Temperature forecast
-  const tempColumn = createWeatherColumn(
-    {
-      title: "Temperature",
-      current: formatTemp(temp),
-      rowText: (entry) => formatTemp(entry.main.temp),
-      number: (entry) => entry.main.temp,
-      color: "#fbbc04",
-    },
-    forecastData,
-  );
-
-  // Wind forecast
-  const windColumn = createWeatherColumn(
-    {
-      title: "Wind",
-      current: formatWindSpeed(wind.speed),
-      rowText: (entry) => formatWindSpeed(entry.wind.speed),
-      number: (entry) => toKmh(entry.wind.speed),
-      color: "#81c995",
-    },
-    forecastData,
-  );
-
-  // Rain forecast
-  const rainColumn = createWeatherColumn(
-    {
-      title: "Rain",
-      current: formatPercent(forecastData.list[0].pop),
-      rowText: (entry) => formatPercent(entry.pop),
-      number: (entry) => entry.pop * 100,
-      color: "#8ab4f8",
-      yMin: 0,
-      yMax: 100,
-    },
-    forecastData,
-  );
-
-  // Tabs
-  const columns = [tempColumn, rainColumn, windColumn];
-  const tabNames = ["Temperature", "Rain", "Wind"];
-
-  const tabs = document.createElement("div");
-  tabs.classList.add("tabs");
-
-  const tabButtons = tabNames.map((name, i) => {
-    const button = document.createElement("button");
+  const buttons = titles.map((title, index) => {
+    const button = makeElement("button", "", title);
     button.type = "button";
-    button.textContent = name;
-
-    button.addEventListener("click", () => {
-      showTab(i);
-    });
-
+    button.addEventListener("click", () => selectTab(index));
     tabs.appendChild(button);
     return button;
   });
 
-  // Current weather styling
-  cityDisplay.classList.add("cityDisplay");
-  timeDisplay.classList.add("timeDisplay");
-  tempDisplay.classList.add("tempDisplay");
-  descDisplay.classList.add("descDisplay");
-  weatherSymbol.classList.add("weatherIcon");
-
-  // Current weather content
-  cityDisplay.textContent = city;
-  timeDisplay.textContent = formatWeekdayAndTime(data.dt, data.timezone);
-  tempDisplay.textContent = formatTemp(temp);
-  descDisplay.textContent = description;
-  weatherSymbol.src = getIconPath(id, isNight);
-  weatherSymbol.alt = description;
-
-  // Main current weather layout
-  const now = document.createElement("div");
-  now.classList.add("now");
-
-  const nowMain = document.createElement("div");
-  nowMain.classList.add("nowMain");
-
-  const nowSide = document.createElement("div");
-  nowSide.classList.add("nowSide");
-
-  // Details block
-  const details = document.createElement("div");
-  details.classList.add("details");
-
-  // Precipitation
-  const precipitationDisplay = document.createElement("p");
-  precipitationDisplay.textContent = `Precipitation: ${formatPercent(forecastData.list[0].pop)}`;
-
-  // Humidity
-  const humidityDisplay = document.createElement("p");
-  humidityDisplay.textContent = `Humidity: ${humidity}%`;
-
-  // Wind
-  const windDisplay = document.createElement("p");
-  windDisplay.textContent = `Wind: ${formatWindSpeed(wind.speed)}`;
-
-  // Append details
-  details.appendChild(precipitationDisplay);
-  details.appendChild(humidityDisplay);
-  details.appendChild(windDisplay);
-
-  // Build nowMain
-  nowMain.appendChild(weatherSymbol);
-  nowMain.appendChild(tempDisplay);
-  nowMain.appendChild(details);
-
-  // Build nowSide
-  nowSide.appendChild(cityDisplay);
-  nowSide.appendChild(timeDisplay);
-  nowSide.appendChild(descDisplay);
-
-  // Build now
-  now.appendChild(nowMain);
-  now.appendChild(nowSide);
-
-  // Append current weather
-  card.appendChild(now);
-
-  // Append tabs and forecast columns
-  cols.classList.add("cols");
-
-  cols.appendChild(tempColumn);
-  cols.appendChild(rainColumn);
-  cols.appendChild(windColumn);
-
-  card.appendChild(tabs);
-  card.appendChild(cols);
-
-  // Tab functionality
-  function showTab(index) {
-    columns.forEach((col, i) => {
-      col.classList.toggle("active", i === index);
-    });
-
-    tabButtons.forEach((btn, i) => {
-      btn.classList.toggle("active", i === index);
-    });
+  function selectTab(index) {
+    panels.forEach((panel, i) => panel.classList.toggle("active", i === index));
+    buttons.forEach((button, i) =>
+      button.classList.toggle("active", i === index),
+    );
   }
 
-  showTab(0);
+  selectTab(0);
+  return tabs;
 }
 
-function displayError(message) {
-  const errorDisplay = document.createElement("p");
-  errorDisplay.textContent = message;
-  errorDisplay.classList.add("errorDisplay");
+function createCurrentSection(data, forecastData) {
+  const {
+    name: city,
+    main: { humidity },
+    weather: [{ description, id, icon }],
+  } = data;
+  const isNight = icon.endsWith("n");
+
+  const symbol = makeElement("img", "weatherIcon");
+  symbol.src = getIconPath(id, isNight);
+  symbol.alt = description;
+
+  const details = makeElement("div", "details");
+  details.append(
+    makeElement(
+      "p",
+      "",
+      `Precipitation: ${RAIN.format(RAIN.read(forecastData.list[0]))}`,
+    ),
+    makeElement("p", "", `Humidity: ${formatPercent(humidity)}`),
+    makeElement("p", "", `Wind: ${WIND.format(WIND.read(data))}`),
+  );
+
+  const nowMain = makeElement("div", "nowMain");
+  nowMain.append(
+    symbol,
+    makeElement("p", "tempDisplay", TEMPERATURE.format(TEMPERATURE.read(data))),
+    details,
+  );
+
+  const nowSide = makeElement("div", "nowSide");
+  nowSide.append(
+    makeElement("h1", "cityDisplay", city),
+    makeElement(
+      "p",
+      "timeDisplay",
+      formatWeekdayAndTime(data.dt, data.timezone),
+    ),
+    makeElement("p", "descDisplay", description),
+  );
+
+  const section = makeElement("div", "now");
+  section.append(nowMain, nowSide);
+  return section;
+}
+
+function displayWeatherInfo(data, forecastData) {
+  const panels = METRICS.map((metric) =>
+    createMetricPanel(metric, forecastData),
+  );
+
+  const panelsBox = makeElement("div", "cols");
+  panels.forEach((panel) => panelsBox.appendChild(panel));
 
   card.textContent = "";
   card.style.display = "flex";
-  card.appendChild(errorDisplay);
+  card.append(
+    createCurrentSection(data, forecastData),
+    createTabs(
+      METRICS.map((metric) => metric.title),
+      panels,
+    ),
+    panelsBox,
+  );
+}
+
+function displayError(message) {
+  card.textContent = "";
+  card.style.display = "flex";
+  card.appendChild(makeElement("p", "errorDisplay", message));
 }
